@@ -1,0 +1,77 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 3. Primitives
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+
+    // Role helpers
+    function getUserData() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isAdmin() { return isVerified() && getUserData().role in ['super_admin', 'tenant_service_admin', 'tenant_admin']; }
+    function isSuper() { return isVerified() && getUserData().role in ['super_admin', 'tenant_service_admin']; }
+    function isSuperAdmin() { return isVerified() && getUserData().role == 'super_admin'; } // Kept for backward compatibility if used
+    function isCompliance() { return isVerified() && getUserData().role == 'compliance_officer'; }
+
+    // 1. Tenants
+    match /tenants/{tenantId} {
+      allow read: if isVerified();
+      allow write: if isSuper();
+    }
+
+    // 2. Users
+    match /users/{userId} {
+      allow read: if isVerified() && (request.auth.uid == userId || isAdmin() || isCompliance());
+      allow create: if isVerified() && request.auth.uid == userId && incoming().role == 'customer';
+      allow update: if isVerified() && (
+        (request.auth.uid == userId && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL'])) ||
+        (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'tenantId']))
+      );
+    }
+
+    // 3. Campaigns
+    match /campaigns/{campaignId} {
+      allow read: if isVerified(); // Customers need to see campaigns
+      allow create: if isAdmin() && (isSuper() || incoming().tenantId == getUserData().tenantId);
+      allow update: if isAdmin() && (isSuper() || incoming().tenantId == getUserData().tenantId) && (
+        existing().status == 'draft' || // Can edit freely if draft
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'endDate']) // Limited edits if active
+      );
+    }
+
+    // 4. Entries
+    match /entries/{entryId} {
+      function isValidEntry(data) {
+        return data.keys().hasAll(['campaignId', 'tenantId', 'participantId', 'createdAt']) &&
+               data.campaignId is string &&
+               data.tenantId is string &&
+               data.participantId == request.auth.uid;
+      }
+      
+      allow read: if isVerified() && (resource.data.participantId == request.auth.uid || isAdmin() || isCompliance());
+      allow create: if isVerified() && isValidEntry(incoming()) && 
+                    exists(/databases/$(database)/documents/campaigns/$(incoming().campaignId));
+      allow update, delete: if false; // Entries are immutable
+    }
+
+    // 5. Draws
+    match /draws/{drawId} {
+      allow read: if isVerified();
+      allow create: if (isAdmin() || isCompliance()) && (isSuper() || incoming().tenantId == getUserData().tenantId);
+      allow update: if isCompliance() && incoming().diff(existing()).affectedKeys().hasOnly(['isApproved', 'approvedBy']);
+    }
+
+    // 6. Audit Logs
+    match /audit_logs/{logId} {
+      allow read: if isCompliance() || isSuper();
+      allow create: if isVerified() && incoming().userId == request.auth.uid;
+    }
+  }
+}

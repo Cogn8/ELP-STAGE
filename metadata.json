@@ -1,0 +1,11 @@
+{
+  "name": "Remix: PromosPro - Enterprise Lottery Platform",
+  "description": "Multi-tenant enterprise-grade promotions, raffle, lottery, and campaign management platform with secure draw engine and real-time compliance tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "multi-tenant",
+    "real-time-draws",
+    "audit-logging",
+    "campaign-management"
+  ]
+}

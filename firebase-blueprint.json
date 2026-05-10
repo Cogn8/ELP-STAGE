@@ -1,0 +1,125 @@
+{
+  "entities": {
+    "Tenant": {
+      "title": "Tenant",
+      "description": "An organization hosting promotional campaigns.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "branding": {
+          "type": "object",
+          "properties": {
+            "primaryColor": { "type": "string" },
+            "logoUrl": { "type": "string" }
+          }
+        },
+        "settings": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "createdAt"]
+    },
+    "User": {
+      "title": "User",
+      "description": "Staff or customers with roles.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["super_admin", "tenant_service_admin", "tenant_admin", "compliance_officer", "customer"] },
+        "tenantId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "Campaign": {
+      "title": "Campaign",
+      "description": "A promotional event or lottery.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "startDate": { "type": "string", "format": "date-time" },
+        "endDate": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["draft", "active", "completed", "cancelled"] },
+        "type": { "type": "string", "enum": ["random_draw", "instant_win", "coupon"] },
+        "prizeStructure": { "type": "array" },
+        "rules": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tenantId", "name", "startDate", "endDate", "status"]
+    },
+    "Entry": {
+      "title": "Entry",
+      "description": "A participation record for a campaign.",
+      "type": "object",
+      "properties": {
+        "campaignId": { "type": "string" },
+        "tenantId": { "type": "string" },
+        "participantId": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "channel": { "type": "string", "enum": ["web", "sms", "ussd", "qr"] },
+        "metadata": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["campaignId", "tenantId", "participantId", "createdAt"]
+    },
+    "Draw": {
+      "title": "Draw",
+      "description": "A winner selection event.",
+      "type": "object",
+      "properties": {
+        "campaignId": { "type": "string" },
+        "tenantId": { "type": "string" },
+        "conductedBy": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "seed": { "type": "string" },
+        "winners": { "type": "array" },
+        "isApproved": { "type": "boolean" },
+        "approvedBy": { "type": "string" }
+      },
+      "required": ["campaignId", "tenantId", "timestamp", "winners"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "System activity tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "tenantId": { "type": "string" },
+        "action": { "type": "string" },
+        "resource": { "type": "string" },
+        "metadata": { "type": "object" },
+        "ip": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "action", "createdAt"]
+    }
+  },
+  "firestore": {
+    "tenants": {
+      "schema": "Tenant",
+      "description": "Global tenants list."
+    },
+    "users": {
+      "schema": "User",
+      "description": "Global users list."
+    },
+    "campaigns": {
+      "schema": "Campaign",
+      "description": "Promotional campaigns."
+    },
+    "entries": {
+      "schema": "Entry",
+      "description": "Campaign entries."
+    },
+    "draws": {
+      "schema": "Draw",
+      "description": "Raffle draw results."
+    },
+    "audit_logs": {
+      "schema": "AuditLog",
+      "description": "System audit trail."
+    }
+  }
+}
